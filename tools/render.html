@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hoist render</title>
+<style>
+  html, body { margin: 0; background: #dfe7ec; overflow: hidden; font-family: Arial, Helvetica, sans-serif; }
+  #wrap { position: relative; }
+  #lab { position: absolute; inset: 0; pointer-events: none; }
+  .lab { position: relative; }
+  .lab .in { position: absolute; left: 0; bottom: 0; transform: translate(-50%, -14px); display: flex; flex-direction: column; align-items: center; }
+  .lab .pill { background: #1f2327; color: #fff; font: 600 15px/1.25 Arial, sans-serif; padding: 5px 10px; border-radius: 5px; border-left: 4px solid #e0a11b; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,.25); }
+  .lab .stick { width: 2px; height: 14px; background: #1f2327; }
+  .lab .dot { position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: #e0a11b; border: 2px solid #1f2327; }
+  #cap { position: absolute; left: 24px; bottom: 20px; background: rgba(255,255,255,.92); border-left: 6px solid #e0a11b; padding: 12px 18px; border-radius: 6px; color: #1b1d21; box-shadow: 0 2px 10px rgba(0,0,0,.15); }
+  #cap b { display: block; font-size: 22px; } #cap span { font-size: 15px; color: #444; }
+</style>
+</head>
+<body>
+<div id="wrap"><div id="lab"></div><div id="cap"><b id="t1"></b><span id="t2"></span></div></div>
+<script src="node_modules/three/build/three.min.js"></script>
+<script src="node_modules/three/examples/js/renderers/CSS2DRenderer.js"></script>
+<script src="node_modules/three/examples/js/exporters/GLTFExporter.js"></script>
+<script src="node_modules/three/examples/js/exporters/STLExporter.js"></script>
+<script src="../viewer/hoist-models.js"></script>
+<script>
+{
+  const q = new URLSearchParams(location.search);
+  const variant = q.get('v') || 'A', view = q.get('view') || 'overview';
+  const W = +(q.get('w') || 1600), H = +(q.get('h') || 1100);
+  const showLabels = q.get('labels') !== '0', maxDist = +(q.get('dist') || 1e9);
+  const scene = new THREE.Scene();
+  HoistModels.stage(THREE, scene, { shadow: 4096 });
+  const m = HoistModels.build(THREE, scene, variant);
+  if (q.get('y')) m.setPlatformY(+q.get('y'));
+  if (q.get('load')) m.setLoad(+q.get('load'));
+  const cam = new THREE.PerspectiveCamera(+(q.get('fov') || 35), W / H, 0.05, 200);
+  const vw = m.views[view] || m.views.overview;
+  cam.position.set(...vw.p); cam.lookAt(new THREE.Vector3(...vw.t));
+  const ren = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  ren.setPixelRatio(1); ren.setSize(W, H);
+  ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFSoftShadowMap;
+  ren.outputEncoding = THREE.sRGBEncoding; ren.toneMapping = THREE.ACESFilmicToneMapping; ren.toneMappingExposure = 0.92;
+  document.getElementById('wrap').insertBefore(ren.domElement, document.getElementById('lab'));
+  const css = new THREE.CSS2DRenderer(); css.setSize(W, H);
+  document.getElementById('lab').appendChild(css.domElement);
+  const only = (q.get('only') || '').split('|').filter(Boolean);
+  if (showLabels) m.labels.forEach(l => {
+    const pos = new THREE.Vector3(...l.pos); const world = pos.clone(); l.parent.updateMatrixWorld(true); world.applyMatrix4(l.parent.matrixWorld);
+    if (world.distanceTo(cam.position) > maxDist) return;
+    if (only.length && !only.some(o => l.text.toLowerCase().includes(o.toLowerCase()))) return;
+    const el = document.createElement('div'); el.className = 'lab';
+    el.innerHTML = '<div class="dot"></div><div class="in"><div class="pill"></div><div class="stick"></div></div>';
+    el.querySelector('.pill').textContent = l.text;
+    const o = new THREE.CSS2DObject(el); o.position.copy(pos); l.parent.add(o);
+  });
+  const v = HoistModels.variants[variant];
+  document.getElementById('t1').textContent = (q.get('title') || ('Design ' + variant + ': ' + v.title));
+  document.getElementById('t2').textContent = q.get('sub') || '';
+  if (q.get('cap') === '0') document.getElementById('cap').style.display = 'none';
+  ren.render(scene, cam); css.render(scene, cam);
+  window.__exportGLB = () => new Promise((res, rej) => new THREE.GLTFExporter().parse(m.root, r => {
+    const b = new Uint8Array(r); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); res(btoa(s));
+  }, rej, { binary: true, maxTextureSize: 1024 }));
+  window.__exportSTL = () => {
+    const dv = new THREE.STLExporter().parse(m.root, { binary: true });
+    const b = new Uint8Array(dv.buffer); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s);
+  };
+  window.__stats = () => { let meshes = 0, tris = 0; m.root.traverse(o => { if (o.isMesh) { meshes++; const g = o.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3; } }); return { meshes, tris: Math.round(tris) }; };
+  window.__ready = true;
+}
+</script>
+</body>
+</html>

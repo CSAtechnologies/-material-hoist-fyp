@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart material hoist 3D model</title>
+<meta name="claude:search" content="An interactive, detailed 3D model of a low-cost smart material hoist for multi-storey building construction, in two designs: a ladder mast bolted to a three-floor building, and an earlier single-storey prototype on its own concrete pad. Drag to rotate, switch designs, send the platform to a floor, change the load and watch simulated readings and a trip log. Looks like an engineering model viewer with site-yellow steel and concrete.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain engineering, a model on a workbench, calm and exact
+   IDEA: an engineering model viewer, like turning a scale model in your hands
+   PICTURE: the hoist and its building in 3D, large, with labelled parts and a working lift
+   COLOUR and TYPE: concrete grey, safety yellow steel, red for stops; Barlow
+   LAYOUT: title, design switch, the big model with readout and controls, then how it works and the trip log */
+:root{color-scheme:light dark;--bg:light-dark(#f2efe7,#15171b);--ink:light-dark(#1b1d21,#ece8de);--soft:light-dark(#5b5d63,#a7a59e);--panel:light-dark(#ffffff,#1f2227);--line:light-dark(#d8d2c3,#353941);--acc:#e0a11b;--warn:#d23b2a;--ok:#2e8b57}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;margin:0 0 8px;text-wrap:balance}
+h2{font-size:22px;margin:0 0 10px}
+.lead{max-width:75ch;margin:0;color:var(--soft)}
+.switch{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;padding:0 max(4vw,16px)}
+#v{position:relative;height:clamp(460px,76vh,820px);border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#cfdbe4}
+#v canvas{display:block}
+#lab{position:absolute;inset:0;pointer-events:none}
+.tag{font:600 12px/1.2 Barlow,sans-serif;background:#1f2327;color:#fff;border-left:3px solid var(--acc);padding:3px 7px;border-radius:4px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.25);transform:translateY(-12px)}
+.hide .tag{display:none}
+.hint{position:absolute;left:12px;bottom:10px;font-size:13px;color:#33363b;pointer-events:none}
+#err{position:absolute;inset:0;display:none;place-items:center;padding:24px;text-align:center;background:var(--panel)}
+aside{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.card h3{margin:0 0 8px;font-size:15px}
+.read{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:15px}
+.read b{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+#st{margin-top:10px;padding:8px 10px;border-radius:8px;font-weight:600;background:light-dark(#eef6f0,#1c2c23);color:var(--ok)}
+#st.bad{background:light-dark(#fbeceb,#331d1b);color:var(--warn)}
+#st.go{background:light-dark(#fdf4dd,#33290f);color:light-dark(#8a5e00,#f0c45a)}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{font:600 15px Barlow,sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#1b1d21}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.note{font-size:13px;color:var(--soft);margin:8px 0 0}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+ol{margin:0;padding-left:1.2em}li{margin-bottom:6px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.empty{color:var(--soft);font-size:14px}
+.scroll{overflow-x:auto}
+@media(max-width:900px){.stage{grid-template-columns:minmax(0,1fr)}.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}#v{height:460px}}
+</style>
+</head>
+<body>
+<header class="band">
+<h1>Smart material hoist, 3D model</h1>
+<p class="lead" id="lead"></p>
+<div class="switch" id="designs"><button data-v="A" aria-pressed="true">Design A: multi-storey, bolted to the building</button><button data-v="B" aria-pressed="false">Design B: earlier single-storey prototype</button></div>
+</header>
+
+<div class="stage">
+  <div id="v"><div id="lab"></div><div class="hint">Drag to rotate · scroll to zoom · right-drag to pan</div><div id="err"><p>The 3D view could not load. Check your connection and reload the page.</p></div></div>
+  <aside>
+    <div class="card"><h3>Send the platform</h3><div class="row" id="floors"></div></div>
+    <div class="card"><h3>Load on platform</h3><div class="row" id="loads"></div></div>
+    <div class="card">
+      <h3>Controller readout</h3>
+      <div class="read">
+        <span>Platform height</span><b id="rh">0.00 m</b>
+        <span>Speed</span><b id="rv">0.0 m/min</b>
+        <span>Load cell</span><b id="rl">100 kg</b>
+        <span>Motor current</span><b id="ri">0.0 A</b>
+        <span>Motor power</span><b id="rp">0 W</b>
+      </div>
+      <div id="st">Ready at ground</div>
+      <p class="note">Simulated from the design figures (12 m/min, worm efficiency 0.45, 230 V), not measured.</p>
+    </div>
+    <div class="card"><h3>Camera</h3><div class="row" id="views"></div>
+      <div class="row" style="margin-top:8px"><button id="tl" aria-pressed="true">Labels on</button><button id="spin" aria-pressed="false">Auto rotate</button></div></div>
+  </aside>
+</div>
+
+<section class="band two">
+  <div>
+    <h2>How one lift works</h2>
+    <ol>
+      <li>The operator loads blocks and presses a floor button on the control box or the phone.</li>
+      <li>Load cells under the floor weigh the load. Over 100 kg, the ESP32 refuses to start and the beacon turns red.</li>
+      <li>A contactor starts the 0.75 kW motor. The worm gearbox turns the drum, and the rope runs up over the two head pulleys to the platform.</li>
+      <li>Rollers on the carriage grip the rail flanges, so the platform cannot swing and the rope only lifts. In design A the building holds the mast upright through a tie at every floor.</li>
+      <li>The drum encoder tracks height, so the controller knows which landing it is passing. Near the chosen landing it slows down, and the IR sensor confirms the stop.</li>
+      <li>When power is cut, the self-locking worm gearbox and the drum ratchet hold the load. The E-stop and slack-rope switch cut power directly, outside the software.</li>
+    </ol>
+  </div>
+  <div>
+    <h2>Trip log</h2>
+    <div class="scroll"><table><thead><tr><th>Trip</th><th>Move</th><th class="n">Load</th><th class="n">Time</th><th class="n">Avg speed</th><th class="n">Energy</th></tr></thead><tbody id="log"><tr><td colspan="6" class="empty">Send the platform to a floor to log a trip, the way the built-in logger will.</td></tr></tbody></table></div>
+  </div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/renderers/CSS2DRenderer.js"></script>
+<script src="hoist-models.js"></script>
+<script>
+{
+const V = document.getElementById('v'), LAB = document.getElementById('lab'), $ = id => document.getElementById(id);
+if (!window.THREE || !THREE.OrbitControls || !THREE.CSS2DRenderer || !window.HoistModels) { $('err').style.display = 'grid'; }
+else {
+const LEADS = {
+  A: 'Design A, recommended: a ladder mast of 50 x 50 angle in 3 m bolt-on sections. It has no foundation of its own: it sits on a bracket bolted to the building\'s ground slab and is tied to every floor, bolted to the edge beam or clamped to a column. It lifts 100 kg to any of 4 landings, up to 9 m.',
+  B: 'Design B, the earlier prototype: a 4.5 m square lattice mast on its own concrete pad, tied once to a 3 m slab. It lifts 100 kg one storey. Same winch, platform and ESP32 controls as design A.'
+};
+const VIEW_NAMES = { overview: 'Whole hoist', winch: 'Winch', platform: 'Platform', joint: 'Joint and tie', clamp: 'Column clamp', head: 'Mast head', control: 'Control box', base: 'Base frame' };
+const ren = new THREE.WebGLRenderer({ antialias: true });
+ren.setPixelRatio(Math.min(devicePixelRatio, 2));
+ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFSoftShadowMap;
+ren.outputEncoding = THREE.sRGBEncoding; ren.toneMapping = THREE.ACESFilmicToneMapping; ren.toneMappingExposure = 0.92;
+V.insertBefore(ren.domElement, LAB);
+const css = new THREE.CSS2DRenderer(); css.domElement.style.position = 'absolute'; css.domElement.style.inset = '0'; css.domElement.style.pointerEvents = 'none'; LAB.appendChild(css.domElement);
+const cam = new THREE.PerspectiveCamera(35, 1, 0.05, 200);
+const ctl = new THREE.OrbitControls(cam, ren.domElement); ctl.enableDamping = true; ctl.maxPolarAngle = Math.PI * 0.495; ctl.minDistance = 0.8; ctl.maxDistance = 40;
+
+let scene, m, variant = 'A', y = 0, target = 0, cur = 0, load = 100, moving = false, t0 = 0, e = 0, from = 0, to = 0, trips = 0;
+const VMAX = 0.2, EFF = 0.45, VOLT = 230, PLAT = 25, st = $('st');
+const status = (t, c) => { st.textContent = t; st.className = c || ''; };
+function goView(k) { const vw = m.views[k]; cam.position.set(...vw.p); ctl.target.set(...vw.t); ctl.update(); for (const b of $('views').children) b.setAttribute('aria-pressed', b.dataset.k === k); }
+function load3d(v) {
+  variant = v; scene = new THREE.Scene(); HoistModels.stage(THREE, scene, { shadow: 2048 });
+  m = HoistModels.build(THREE, scene, v);
+  while (css.domElement.firstChild) css.domElement.removeChild(css.domElement.firstChild);
+  m.labels.forEach(l => { const el = document.createElement('div'); el.className = 'tag'; el.textContent = l.text; const o = new THREE.CSS2DObject(el); o.position.set(...l.pos); l.parent.add(o); });
+  cur = 0; y = target = m.floors[0]; moving = false; m.setPlatformY(y); m.setLoad(load);
+  $('lead').textContent = LEADS[v];
+  $('floors').innerHTML = m.floors.map((f, i) => `<button data-f="${i}" aria-pressed="${i === 0}">${i ? 'Floor ' + i + ' (' + Math.round(f) + ' m)' : 'Ground'}</button>`).join('');
+  $('views').innerHTML = Object.keys(m.views).map(k => `<button data-k="${k}" aria-pressed="${k === 'overview'}">${VIEW_NAMES[k] || k}</button>`).join('');
+  for (const b of $('designs').children) b.setAttribute('aria-pressed', b.dataset.v === v);
+  goView('overview'); readout(0, 0); status('Ready at ground');
+  trips = 0; $('log').innerHTML = '<tr><td colspan="6" class="empty">Send the platform to a floor to log a trip, the way the built-in logger will.</td></tr>';
+}
+$('designs').addEventListener('click', ev => { const b = ev.target.closest('button'); if (b && b.dataset.v !== variant) load3d(b.dataset.v); });
+$('views').addEventListener('click', ev => { const b = ev.target.closest('button'); if (b) goView(b.dataset.k); });
+$('loads').innerHTML = [0, 50, 100, 120].map(k => `<button data-k="${k}" aria-pressed="${k === load}">${k} kg</button>`).join('');
+$('loads').addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b || moving) return;
+  load = Number(b.dataset.k); m.setLoad(load); for (const x of $('loads').children) x.setAttribute('aria-pressed', x === b);
+  $('rl').textContent = load + ' kg';
+  if (load > 100) status('Overload: lift locked, remove load', 'bad'); else status('Ready at ' + m.names[cur].toLowerCase());
+});
+function go(i) {
+  if (moving || i === cur) return;
+  if (load > 100) { status('Overload: lift locked, remove load', 'bad'); return; }
+  target = m.floors[i]; moving = true; t0 = performance.now(); e = 0; from = cur; to = i;
+  for (const b of $('floors').children) b.setAttribute('aria-pressed', Number(b.dataset.f) === i);
+  status((i > cur ? 'Lifting to ' : 'Lowering to ') + m.names[i].toLowerCase(), 'go');
+}
+$('floors').addEventListener('click', ev => { const b = ev.target.closest('button'); if (b) go(Number(b.dataset.f)); });
+$('tl').addEventListener('click', ev => { const off = LAB.classList.toggle('hide'); ev.target.setAttribute('aria-pressed', !off); ev.target.textContent = off ? 'Labels off' : 'Labels on'; });
+$('spin').addEventListener('click', ev => { ctl.autoRotate = !ctl.autoRotate; ev.target.setAttribute('aria-pressed', ctl.autoRotate); });
+function readout(v, pw) { $('rh').textContent = y.toFixed(2) + ' m'; $('rv').textContent = (Math.abs(v) * 60).toFixed(1) + ' m/min'; $('rp').textContent = Math.round(pw) + ' W'; $('ri').textContent = (pw / VOLT).toFixed(1) + ' A'; }
+function logTrip(secs) {
+  trips++; if (trips === 1) $('log').innerHTML = '';
+  const dist = Math.abs(m.floors[to] - m.floors[from]), tr = document.createElement('tr');
+  [String(trips), m.names[from] + ' to ' + m.names[to].toLowerCase(), load + ' kg', secs.toFixed(1) + ' s', (dist / secs * 60).toFixed(1) + ' m/min', (e / 3600).toFixed(2) + ' Wh']
+    .forEach((t, i) => { const td = document.createElement('td'); td.textContent = t; if (i > 1) td.className = 'n'; tr.appendChild(td); });
+  $('log').prepend(tr);
+}
+function size() { const w = V.clientWidth, h = V.clientHeight; ren.setSize(w, h); css.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+const ro = new ResizeObserver(size); ro.observe(V); size();
+load3d('A');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (moving) {
+    const d = target - y, dist = Math.abs(d);
+    const v = reduce ? VMAX : VMAX * Math.min(1, Math.max(0.15, dist / 0.35));
+    const step = Math.min(dist, v * dt) * Math.sign(d); y += step; m.setPlatformY(y);
+    const pw = d > 0 ? (load + PLAT) * 9.81 * Math.abs(step / dt) / EFF + 120 : 140; e += pw * dt; readout(step / dt, pw);
+    if (dist < 0.002) { y = target; m.setPlatformY(y); moving = false; cur = to; readout(0, 0); status('Stopped level at ' + m.names[to].toLowerCase() + ', IR confirmed'); logTrip((now - t0) / 1000); }
+  }
+  ctl.update(); ren.render(scene, cam); css.render(scene, cam); requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+}
+}
+</script>
+</body>
+</html>
