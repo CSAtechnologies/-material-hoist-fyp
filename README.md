@@ -7,6 +7,10 @@ This repository holds detailed 3D models of the two hoist designs, rendered pict
 
 ![Design A overview](renders/A-overview.png)
 
+## Website
+
+`index.html` at the top of the repository is the project website: the interactive 3D viewer of both designs, a comparison of the designs, the rendered pictures, the full plan and links to download the model files. With GitHub Pages turned on (Settings, Pages, deploy from the `main` branch, `/ (root)` folder) it is served at https://csatechnologies.github.io/-material-hoist-fyp/ .
+
 ## The two designs
 
 | | Design A (recommended) | Design B (earlier prototype) |
